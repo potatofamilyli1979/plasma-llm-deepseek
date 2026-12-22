@@ -492,6 +492,10 @@ General-purpose assistant. Keep responses short (~1 paragraph) unless more detai
       <label>Panel-local shortcut to toggle voice while PlasmaLLM is open (portable key sequence string)</label>
       <default>Ctrl+M</default>
     </entry>
+    <entry name="sttFunctionKeyEnabled" type="Bool">
+      <label>Open the chat and start recording when the laptop function key is pressed</label>
+      <default>false</default>
+    </entry>
     <entry name="sttAvailableModels" type="String">
       <label>Cached STT model list JSON array</label>
       <default></default>

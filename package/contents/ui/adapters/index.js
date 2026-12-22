@@ -51,7 +51,7 @@ function getAllPresets() {
         if (!ad.presets) continue;
         for (var i = 0; i < ad.presets.length; i++) {
             var p = ad.presets[i];
-            out.push({ name: p.name, url: p.url, apiType: ad.id });
+            out.push({ name: p.name, url: p.url, apiType: ad.id, defaultModel: p.defaultModel || "" });
         }
     }
     return out;

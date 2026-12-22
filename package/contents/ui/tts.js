@@ -68,12 +68,20 @@ var KNOWN_OPENAI_VOICES = [
     "alloy", "echo", "fable", "onyx", "nova", "shimmer"
 ];
 
+var KNOWN_DEEPSEEK_VOICES = [
+    "stella", "tide"
+];
+
 function knownGeminiVoices() {
     return KNOWN_GEMINI_VOICES.slice();
 }
 
 function knownOpenAiVoices() {
     return KNOWN_OPENAI_VOICES.slice();
+}
+
+function knownDeepSeekVoices() {
+    return KNOWN_DEEPSEEK_VOICES.slice();
 }
 
 function providerPresets(backendId) {
@@ -94,6 +102,13 @@ function providerPresets(backendId) {
             model: "tts-1",
             voice: "alloy",
             responseFormat: "mp3"
+        },
+        {
+            name: "DeepSeek",
+            url: "https://api.deepseek.com/v1",
+            model: "deepseek-tts",
+            voice: "stella",
+            responseFormat: "wav"
         },
         {
             name: "Custom",
@@ -118,7 +133,8 @@ function defaultKnownModels(backendId) {
         "openai/tts-1",
         "openai/tts-1-hd",
         "tts-1",
-        "tts-1-hd"
+        "tts-1-hd",
+        "deepseek-tts"
     ];
 }
 

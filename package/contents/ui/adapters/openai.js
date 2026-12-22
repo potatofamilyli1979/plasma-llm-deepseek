@@ -58,7 +58,7 @@ var presets = [
     { name: "Together AI",                   url: "https://api.together.xyz/v1" },
     { name: "Mistral",                       url: "https://api.mistral.ai/v1" },
     { name: "Perplexity",                    url: "https://api.perplexity.ai" },
-    { name: "DeepSeek",                      url: "https://api.deepseek.com/v1" },
+    { name: "DeepSeek",                      url: "https://api.deepseek.com/v1", defaultModel: "deepseek-flash" },
     { name: "xAI (Grok)",                    url: "https://api.x.ai/v1" },
     { name: "Fireworks AI",                  url: "https://api.fireworks.ai/inference/v1" },
     { name: "Cerebras",                      url: "https://api.cerebras.ai/v1" },

@@ -45,6 +45,26 @@ BaseConfigPage {
     property bool _tmuxChecked: false
     property bool _screenChecked: false
     property bool driverDetected: false
+    property bool driverInstalled: false
+    property bool driverInstallCheckPending: false
+    property bool driverStartInProgress: false
+    property bool driverInstallRunInProgress: false
+    property string driverStatusMessage: ""
+
+    readonly property string bundledDriverDir: {
+        var url = String(Qt.resolvedUrl("desktopDriver"));
+        if (url.indexOf("file://") === 0)
+            url = url.substring(7);
+        try {
+            return decodeURIComponent(url);
+        } catch (e) {
+            return url;
+        }
+    }
+
+    function shellQuote(value) {
+        return "'" + String(value).replace(/'/g, "'\\''") + "'";
+    }
 
     property alias execSource: execSource
 
@@ -242,6 +262,102 @@ BaseConfigPage {
         }
     }
 
+    // The driver's D-Bus name only exists while its daemon is running, so
+    // "installed but the user service is stopped" looked identical to "not
+    // installed" and disabled the Desktop Automation checkbox. Probe the
+    // service/executable separately so the checkbox can be enabled and the
+    // service started from this page.
+    readonly property string driverInstallCheckCommand:
+        "systemctl --user cat plasmallm-desktop-driver.service >/dev/null 2>&1"
+        + " || test -x /opt/plasmallm-desktop-driver/plasmallm-desktop-driver.py"
+        + " || test -x \"$HOME/.local/share/plasmallm-desktop-driver/plasmallm-desktop-driver.py\""
+        + " || test -x \"$HOME/.local/share/plasmallm/desktop-driver/plasmallm-desktop-driver.py\""
+
+    P5Support.DataSource {
+        id: driverInstallCheck
+        engine: "executable"
+        connectedSources: []
+        onNewData: function(source, data) {
+            if (data["exit code"] === undefined)
+                return;
+            disconnectSource(source);
+            configPage.driverInstallCheckPending = false;
+            configPage.driverInstalled = data["exit code"] === 0;
+        }
+    }
+
+    P5Support.DataSource {
+        id: driverStartSource
+        engine: "executable"
+        connectedSources: []
+        onNewData: function(source, data) {
+            if (data["exit code"] === undefined)
+                return;
+            disconnectSource(source);
+            configPage.driverStartInProgress = false;
+            var exitCode = data["exit code"];
+            if (exitCode === 0) {
+                configPage.driverStatusMessage = i18n("Desktop driver service started.");
+                driverCheckTimer.restart();
+            } else {
+                var detail = ((data.stderr || "") + " " + (data.stdout || "")).replace(/^\s+|\s+$/g, "");
+                if (detail.length > 240)
+                    detail = detail.substring(0, 240);
+                configPage.driverStatusMessage = detail.length > 0
+                    ? i18n("Could not start the desktop driver service: %1", detail)
+                    : i18n("Could not start the desktop driver service.");
+            }
+        }
+    }
+
+    P5Support.DataSource {
+        id: driverInstallSource
+        engine: "executable"
+        connectedSources: []
+        onNewData: function(source, data) {
+            if (data["exit code"] === undefined)
+                return;
+            disconnectSource(source);
+            configPage.driverInstallRunInProgress = false;
+            var exitCode = data["exit code"];
+            if (exitCode === 0) {
+                configPage.driverInstalled = true;
+                configPage.driverStatusMessage = i18n("Installed and started the desktop driver.");
+                driverCheckTimer.restart();
+            } else {
+                var detail = ((data.stderr || "") + " " + (data.stdout || "")).replace(/^\s+|\s+$/g, "");
+                if (detail.length > 400)
+                    detail = detail.substring(0, 400);
+                configPage.driverStatusMessage = detail.length > 0
+                    ? i18n("Could not install the desktop driver: %1", detail)
+                    : i18n("Could not install the desktop driver.");
+            }
+        }
+    }
+
+    function startDriverService() {
+        if (driverStartInProgress)
+            return;
+        driverStartInProgress = true;
+        driverStatusMessage = i18n("Starting desktop driver service…");
+        driverStartSource.connectSource("systemctl --user enable --now plasmallm-desktop-driver.service 2>&1");
+    }
+
+    function installBundledDriver() {
+        if (driverInstallRunInProgress)
+            return;
+        driverInstallRunInProgress = true;
+        driverStatusMessage = i18n("Installing the bundled desktop driver…");
+        driverInstallSource.connectSource("bash " + shellQuote(bundledDriverDir + "/install.sh") + " 2>&1");
+    }
+
+    function refreshDriverInstallState() {
+        if (driverInstallCheckPending)
+            return;
+        driverInstallCheckPending = true;
+        driverInstallCheck.connectSource(driverInstallCheckCommand);
+    }
+
     Timer {
         id: driverCheckTimer
         interval: 5000
@@ -251,7 +367,12 @@ BaseConfigPage {
         onTriggered: {
             DriverManager.isDriverActive(function(active) {
                 configPage.driverDetected = active;
+                if (active) {
+                    configPage.driverInstalled = true;
+                    configPage.driverStatusMessage = "";
+                }
             });
+            configPage.refreshDriverInstallState();
         }
     }
 
@@ -358,10 +479,12 @@ BaseConfigPage {
             QQC2.CheckBox {
                 id: enableDesktopAutomationCheckbox
                 checked: cfg_enableDesktopAutomation
-                enabled: cfg_enableTools && configPage.driverDetected
+                enabled: cfg_enableTools && (configPage.driverDetected || configPage.driverInstalled)
                 onCheckedChanged: {
                     if (_initialized) {
                         cfg_enableDesktopAutomation = checked;
+                        if (checked && !configPage.driverDetected && configPage.driverInstalled)
+                            configPage.startDriverService();
                         rootItem.triggerCapture();
                     }
                 }
@@ -373,7 +496,11 @@ BaseConfigPage {
 
             QQC2.Label {
                 id: enableDesktopAutomationLabel
-                text: configPage.driverDetected ? i18n("Enable Desktop Automation") : i18n("Enable Desktop Automation (requires <a href=\"https://github.com/joshuaeroman/plasmallm-desktop-driver\">driver</a>)")
+                text: configPage.driverDetected
+                    ? i18n("Enable Desktop Automation")
+                    : configPage.driverInstalled
+                        ? i18n("Enable Desktop Automation (driver installed, service not running)")
+                        : i18n("Enable Desktop Automation (requires <a href=\"https://github.com/joshuaeroman/plasmallm-desktop-driver\">driver</a>)")
                 textFormat: Text.RichText
                 opacity: cfg_enableTools ? 1.0 : 0.6
                 onLinkActivated: function(link) {
@@ -391,6 +518,35 @@ BaseConfigPage {
                     QQC2.ToolTip.visible: containsMouse
                 }
             }
+
+            QQC2.ToolButton {
+                visible: configPage.driverInstalled && !configPage.driverDetected
+                enabled: !configPage.driverStartInProgress && cfg_enableTools
+                text: configPage.driverStartInProgress ? i18n("Starting…") : i18n("Start Driver")
+                icon.name: "media-playback-start"
+                onClicked: configPage.startDriverService()
+                QQC2.ToolTip.text: i18n("Start and enable the plasmallm-desktop-driver user service.")
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                QQC2.ToolTip.visible: hovered
+            }
+
+            QQC2.ToolButton {
+                visible: !configPage.driverInstalled
+                enabled: !configPage.driverInstallRunInProgress && cfg_enableTools
+                text: configPage.driverInstallRunInProgress ? i18n("Installing…") : i18n("Install Driver")
+                icon.name: "download"
+                onClicked: configPage.installBundledDriver()
+                QQC2.ToolTip.text: i18n("Install and enable the bundled PlasmaLLM desktop driver.")
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                QQC2.ToolTip.visible: hovered
+            }
+        }
+
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: text.length > 0
+            type: configPage.driverDetected ? Kirigami.MessageType.Positive : Kirigami.MessageType.Warning
+            text: configPage.driverStatusMessage
         }
 
         ColumnLayout {

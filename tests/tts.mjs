@@ -266,11 +266,44 @@ ok(twoPhaseCompleteFired, "two-phase execution completed");
 
 // Gemini TTS backend: presets, default models, spoken style directions
 eq(Tts.providerPresets("gemini_tts").map(p => p.name), ["Google Agent Platform", "Google AI Studio"], "gemini_tts presets");
-eq(Tts.providerPresets("openai_speech").map(p => p.name), ["OpenRouter", "OpenAI", "Custom"], "openai_speech presets unchanged");
-eq(Tts.providerPresets().map(p => p.name), ["OpenRouter", "OpenAI", "Custom"], "no backend: default presets");
+eq(Tts.providerPresets("openai_speech").map(p => p.name), ["OpenRouter", "OpenAI", "DeepSeek", "Custom"], "openai_speech presets include DeepSeek");
+eq(Tts.providerPresets().map(p => p.name), ["OpenRouter", "OpenAI", "DeepSeek", "Custom"], "no backend: default presets");
 eq(Tts.defaultKnownModels("gemini_tts")[0], "gemini-3.8-flash-lite-tts", "gemini_tts default models");
 eq(Tts.defaultKnownModels("openai_speech")[0], "google/gemini-3.8-flash-lite-tts", "openai_speech default models unchanged");
 ok(Tts.backendChoices().some(b => b.id === "gemini_tts"), "gemini_tts listed as a backend");
+
+// DeepSeek TTS: provider preset, voices, and native /v1/tools/tts request.
+const deepSeekTts = Tts.providerPresets().find(p => p.name === "DeepSeek");
+ok(deepSeekTts, "DeepSeek TTS preset exists");
+eq(deepSeekTts.url, "https://api.deepseek.com/v1", "DeepSeek TTS URL");
+eq(deepSeekTts.model, "deepseek-tts", "DeepSeek TTS sentinel model");
+eq(deepSeekTts.voice, "stella", "DeepSeek TTS default voice");
+eq(deepSeekTts.responseFormat, "wav", "DeepSeek TTS default format");
+eq(Tts.knownDeepSeekVoices(), ["stella", "tide"], "DeepSeek voices");
+
+const deepSeekCmd = OpenaiSpeech.buildCommand({
+    endpoint: "https://api.deepseek.com/v1",
+    apiKey: "ds-key",
+    voice: "tide",
+    responseFormat: "wav",
+    text: "Testing DeepSeek speech"
+});
+ok(deepSeekCmd.includes("https://api.deepseek.com/v1/tools/tts"), "DeepSeek TTS url");
+ok(deepSeekCmd.includes('"voice_id":"tide"'), "DeepSeek voice_id in payload");
+ok(deepSeekCmd.includes('"format":"wav"'), "DeepSeek format in payload");
+ok(!deepSeekCmd.includes('"model"'), "DeepSeek TTS does not send a model");
+ok(deepSeekCmd.includes("pw-play"), "DeepSeek TTS plays WAV with pw-play");
+
+const deepSeekPcmCmd = OpenaiSpeech.buildCommand({
+    endpoint: "https://api.deepseek.com",
+    apiKey: "ds-key",
+    model: "deepseek-tts",
+    voice: "stella",
+    responseFormat: "pcm",
+    text: "Raw pcm"
+});
+ok(deepSeekPcmCmd.includes("https://api.deepseek.com/v1/tools/tts"), "bare DeepSeek host gets /v1/tools/tts");
+ok(deepSeekPcmCmd.includes("python3 -c"), "DeepSeek PCM still converts to WAV");
 eq(Tts.naturalStyleDirection("warm and unhurried"), "warm and unhurried", "natural-language hint is a direction");
 eq(Tts.naturalStyleDirection("<sarcastic>"), "", "tag hint is markup, not a direction");
 eq(Tts.naturalStyleDirection("[whispering]"), "", "bracket hint is markup, not a direction");

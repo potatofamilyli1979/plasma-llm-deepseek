@@ -325,6 +325,8 @@ SimpleKCM {
     property int cfg_sttAutoHoldMsDefault
     property string cfg_sttPanelShortcut
     property string cfg_sttPanelShortcutDefault
+    property bool cfg_sttFunctionKeyEnabled
+    property bool cfg_sttFunctionKeyEnabledDefault
     property string cfg_sttAvailableModels
     property string cfg_sttAvailableModelsDefault
     property bool cfg_sttMigratedFromProfile

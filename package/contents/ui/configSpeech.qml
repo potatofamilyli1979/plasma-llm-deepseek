@@ -46,6 +46,8 @@ BaseConfigPage {
     // transcriptions adapter; whisper_cli is local and never attributes.
     readonly property bool sttOpenRouterSelected: (cfg_sttBackend || "openai_transcriptions") === "openai_transcriptions" &&
         Utils.isOpenRouterProvider(cfg_sttProviderName, cfg_sttApiEndpoint)
+    readonly property bool sttDeepSeekSelected: (cfg_sttBackend || "openai_transcriptions") === "openai_transcriptions" &&
+        Utils.isDeepSeekProvider(cfg_sttProviderName, cfg_sttApiEndpoint)
 
     P5Support.DataSource {
         id: whisperCacheCheck
@@ -148,7 +150,7 @@ BaseConfigPage {
         lastKeySlot = slot;
         walletKeyLoaded = false;
 
-        function applyKey(key) {
+        function applyKey(key, sourceMsg) {
             if (myGen !== _sttKeyGen || slot !== currentSttSlot())
                 return;
             walletApiKey = key || "";
@@ -156,6 +158,10 @@ BaseConfigPage {
             if (apiKeyField)
                 apiKeyField.text = walletApiKey;
             walletKeyDirty = false;
+            if (sourceMsg) {
+                statusLabel.text = sourceMsg;
+                statusLabel.visible = true;
+            }
         }
 
         Wallet.readKey(DBus, slot, Api.sttLegacyKeySlots(cfg_sttProviderName, cfg_sttApiEndpoint),
@@ -164,7 +170,73 @@ BaseConfigPage {
                 if (myGen !== _sttKeyGen || slot !== currentSttSlot())
                     return;
                 walletAvailable = !!(res && res.available);
-                applyKey(res ? res.key : fallbackKeyFor(slot));
+                var key = (res && res.key) ? res.key : fallbackKeyFor(slot);
+                if (key && key.length > 0) {
+                    applyKey(key);
+                    return;
+                }
+
+                // No key saved for STT: reuse the matching TTS key if present.
+                var ttsSlot = Api.ttsKeySlot(cfg_sttProviderName, cfg_sttApiEndpoint);
+                Wallet.readKey(DBus, ttsSlot, Api.ttsLegacyKeySlots(cfg_sttProviderName, cfg_sttApiEndpoint),
+                    readFallbackMap(), "",
+                    function(ttsRes) {
+                        if (myGen !== _sttKeyGen || slot !== currentSttSlot())
+                            return;
+                        var ttsKey = (ttsRes && ttsRes.key) ? ttsRes.key :
+                            WalletCore.lookupFallback(readFallbackMap(), [ttsSlot], "");
+                        if (ttsKey && ttsKey.length > 0) {
+                            applyKey(ttsKey, i18n("Reused API key from Text to Speech."));
+                            Wallet.writeKey(DBus, slot, ttsKey, function() {});
+                            return;
+                        }
+
+                        // Finally, reuse a chat profile key with the same
+                        // provider/endpoint, so one DeepSeek key configures
+                        // chat, speech-to-text and text-to-speech together.
+                        var profiles = Profiles.loadProfilesRaw(cfg_profiles);
+                        var checkList = [];
+                        var activeP = Profiles.getActive(profiles, cfg_activeProfileId);
+                        if (activeP) checkList.push(activeP);
+                        for (var i = 0; i < profiles.length; i++) {
+                            if (!activeP || profiles[i].id !== activeP.id)
+                                checkList.push(profiles[i]);
+                        }
+
+                        function checkNextProfile(idx) {
+                            if (myGen !== _sttKeyGen || slot !== currentSttSlot())
+                                return;
+                            if (idx >= checkList.length) {
+                                applyKey("");
+                                return;
+                            }
+                            var p = checkList[idx];
+                            var matches = (p.providerName && p.providerName.toLowerCase() === (cfg_sttProviderName || "").toLowerCase())
+                                || (p.apiEndpoint && WalletCore.normalizeEndpoint(p.apiEndpoint) === WalletCore.normalizeEndpoint(cfg_sttApiEndpoint));
+                            if (!matches) {
+                                checkNextProfile(idx + 1);
+                                return;
+                            }
+                            var cSlot = Api.chatKeySlot(p.id, p.apiType || "openai", p.providerName || "", p.apiEndpoint || "", null);
+                            Wallet.readKey(DBus, cSlot, Api.legacyKeySlots(p.id, p.apiType || "openai", p.providerName || "", p.apiEndpoint || "", null),
+                                readFallbackMap(), "",
+                                function(chatRes) {
+                                    if (myGen !== _sttKeyGen || slot !== currentSttSlot())
+                                        return;
+                                    var cKey = (chatRes && chatRes.key) ? chatRes.key :
+                                        WalletCore.lookupFallback(readFallbackMap(), [cSlot], "");
+                                    if (cKey && cKey.length > 0) {
+                                        applyKey(cKey, i18n("Reused API key from Chat profile (%1).", p.name || p.providerName));
+                                        Wallet.writeKey(DBus, slot, cKey, function() {});
+                                    } else {
+                                        checkNextProfile(idx + 1);
+                                    }
+                                }
+                            );
+                        }
+                        checkNextProfile(0);
+                    }
+                );
             }
         );
     }
@@ -366,6 +438,11 @@ BaseConfigPage {
         cfg_sttProviderName = preset.name;
         if (preset.url && preset.url.length > 0)
             cfg_sttApiEndpoint = preset.url;
+        if (preset.model && preset.model.length > 0) {
+            cfg_sttModelName = preset.model;
+            availableModels = [preset.model];
+            cfg_sttAvailableModels = JSON.stringify([preset.model]);
+        }
         loadWalletKey();
     }
 
@@ -522,6 +599,26 @@ BaseConfigPage {
             text: i18n("While PlasmaLLM is open and focused, uses the same mic mode as the button (auto: short press toggles, hold 250 ms+ is push-to-talk). Does not open the panel—use Activate widget on the Shortcuts page. Default: Ctrl+M. Clear to disable.")
         }
 
+        QQC2.CheckBox {
+            id: functionKeyCheck
+            Kirigami.FormData.label: i18n("Laptop function key:")
+            text: i18n("Open the chat and start listening when pressed")
+            checked: cfg_sttFunctionKeyEnabled
+            onCheckedChanged: {
+                if (!_initialized) return;
+                cfg_sttFunctionKeyEnabled = checked;
+            }
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 28
+            wrapMode: Text.WordWrap
+            font: Kirigami.Theme.smallFont
+            opacity: 0.7
+            text: i18n("On Lenovo IdeaPad/Yoga models where the Fn action shares a key with Ctrl, press Fn + that key. This works even when FnLock is on. Press it again to stop and send the recording.")
+        }
+
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: i18n("Transcriber")
@@ -586,14 +683,15 @@ BaseConfigPage {
 
         ModelPicker {
             id: modelPicker
+            visible: !isCliBackend && !sttDeepSeekSelected
             Kirigami.FormData.label: i18n("Model:")
             Layout.fillWidth: true
             Layout.maximumWidth: Kirigami.Units.gridUnit * 28
             modelName: cfg_sttModelName
             availableModels: configPage.availableModels
             fetchInProgress: configPage.fetchInProgress
-            fetchVisible: !isCliBackend
-            fetchEnabled: !isCliBackend && !configPage.fetchInProgress && (cfg_sttApiEndpoint || "").length > 0
+            fetchVisible: !isCliBackend && !sttDeepSeekSelected
+            fetchEnabled: !isCliBackend && !sttDeepSeekSelected && !configPage.fetchInProgress && (cfg_sttApiEndpoint || "").length > 0
             fetchTooltip: i18n("Fetch STT models")
             onModelSelected: function(selected) {
                 cfg_sttModelName = selected;
@@ -613,13 +711,23 @@ BaseConfigPage {
         }
 
         QQC2.Label {
-            visible: !isCliBackend
+            visible: !isCliBackend && !sttDeepSeekSelected
             Layout.fillWidth: true
             Layout.maximumWidth: Kirigami.Units.gridUnit * 28
             wrapMode: Text.WordWrap
             font: Kirigami.Theme.smallFont
             opacity: 0.7
             text: i18n("OpenRouter lists STT models only via transcription modalities (this page does that).")
+        }
+
+        QQC2.Label {
+            visible: !isCliBackend && sttDeepSeekSelected
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 28
+            wrapMode: Text.WordWrap
+            font: Kirigami.Theme.smallFont
+            opacity: 0.7
+            text: i18n("DeepSeek ASR uploads the recording to /v1/tools/asr. It detects the language automatically and does not use a model setting.")
         }
 
         RowLayout {
@@ -843,6 +951,7 @@ BaseConfigPage {
 
         QQC2.TextField {
             id: languageField
+            visible: !sttDeepSeekSelected
             Kirigami.FormData.label: i18n("Language hint:")
             Layout.fillWidth: true
             placeholderText: i18n("Optional, e.g. en or ja (empty = auto)")

@@ -11,6 +11,22 @@ var id = "openai_speech";
 var displayName = "OpenRouter / OpenAI speech endpoint";
 var transport = "endpoint";
 
+function isDeepSeekEndpoint(endpoint) {
+    var m = String(endpoint || "").match(/^https?:\/\/([^\/:?#]+)/i);
+    var host = m ? m[1].toLowerCase() : "";
+    return host === "api.deepseek.com" || host === "deepseek.com" ||
+           (host.length > 12 && host.slice(-12) === ".deepseek.com");
+}
+
+function deepSeekToolUrl(endpoint, tool) {
+    var base = trimStr(endpoint).replace(/\/+$/, "");
+    if (/\/tools\/(asr|tts)$/i.test(base))
+        return base;
+    if (!/\/v1$/i.test(base))
+        base += "/v1";
+    return base + "/tools/" + tool;
+}
+
 function shellQuote(value) {
     return "'" + String(value).replace(/'/g, "'\\''") + "'";
 }
@@ -24,13 +40,17 @@ function isConfigured(conn) {
         return false;
     if (!conn.endpoint || String(conn.endpoint).length === 0)
         return false;
-    if (!conn.model || String(conn.model).length === 0)
+    // DeepSeek's /v1/tools/tts endpoint has no model parameter.
+    if (!isDeepSeekEndpoint(conn.endpoint)
+            && (!conn.model || String(conn.model).length === 0))
         return false;
     return true;
 }
 
 function defaultVoiceForModel(model) {
     var m = String(model || "").toLowerCase();
+    if (m.indexOf("deepseek") >= 0)
+        return "stella";
     if (m.indexOf("gemini") >= 0)
         return "Zephyr";
     return "alloy";
@@ -38,6 +58,8 @@ function defaultVoiceForModel(model) {
 
 function defaultFormatForModel(model) {
     var m = String(model || "").toLowerCase();
+    if (m.indexOf("deepseek") >= 0)
+        return "wav";
     if (m.indexOf("gemini") >= 0)
         return "pcm";
     return "mp3";
@@ -66,6 +88,10 @@ function buildCommand(opts) {
     if (!endpoint.length)
         throw new Error("TTS endpoint is not configured");
 
+    // DeepSeek has its own speech endpoint and request shape.
+    if (isDeepSeekEndpoint(endpoint))
+        return buildDeepSeekCommand(opts, endpoint);
+
     var model = trimStr(opts.model);
     if (!model.length)
         throw new Error("TTS model is not configured");
@@ -79,7 +105,7 @@ function buildCommand(opts) {
     var stamp = Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 8);
 
     var jsonFile = tempDir + "/req_" + stamp + ".json";
-    var audioFile = tempDir + "/speech_" + stamp + "." + (format === "pcm" ? "pcm" : "mp3");
+    var audioFile = tempDir + "/speech_" + stamp + "." + format;
     var wavFile = tempDir + "/speech_" + stamp + ".wav";
 
     var payload = {
@@ -111,6 +137,89 @@ function buildCommand(opts) {
 
     if (format === "pcm") {
         // Convert raw 24kHz 16-bit mono PCM into standard WAV
+        var pcmToWav = "python3 -c \"import wave, sys; "
+            + "d=open('" + audioFile.replace(/'/g, "'\\''") + "','rb').read(); "
+            + "w=wave.open('" + wavFile.replace(/'/g, "'\\''") + "','wb'); "
+            + "w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); "
+            + "w.writeframes(d); w.close()\"";
+        scriptParts.push(pcmToWav);
+        playParts.push("(pw-play " + shellQuote(wavFile) + " 2>/dev/null || paplay " + shellQuote(wavFile) + " 2>/dev/null || aplay " + shellQuote(wavFile) + " 2>/dev/null)");
+        playParts.push("rm -f " + shellQuote(jsonFile) + " " + shellQuote(audioFile) + " " + shellQuote(wavFile));
+    } else {
+        playParts.push("(pw-play " + shellQuote(audioFile) + " 2>/dev/null || paplay " + shellQuote(audioFile) + " 2>/dev/null || ffplay -nodisp -autoexit " + shellQuote(audioFile) + " 2>/dev/null)");
+        playParts.push("rm -f " + shellQuote(jsonFile) + " " + shellQuote(audioFile));
+    }
+
+    scriptParts.push("echo TTS_READY");
+
+    var synthCmd = scriptParts.join(" && ");
+    var playCmd = playParts.join("; ");
+    var fullCmd = synthCmd + " && " + playCmd;
+
+    var res = new String(fullCmd);
+    res.synthesizeCmd = synthCmd;
+    res.playCmd = playCmd;
+    return res;
+}
+
+/**
+ * Build the DeepSeek text-to-speech command.
+ *
+ * DeepSeek (POST /v1/tools/tts) takes { text, voice_id, format } and streams
+ * WAV or raw 24 kHz 16-bit mono PCM. There is no model parameter; voices are
+ * "stella" (default) and "tide".
+ */
+function buildDeepSeekCommand(opts, endpoint) {
+    var text = String(opts.text || "");
+    if (!text.trim().length)
+        throw new Error("No text to speak");
+
+    var url = deepSeekToolUrl(endpoint, "tts");
+    var voice = trimStr(opts.voice).toLowerCase();
+    if (voice !== "stella" && voice !== "tide")
+        voice = "stella";
+    var format = trimStr(opts.responseFormat).toLowerCase();
+    // The API supports WAV and PCM. Map legacy values (e.g. mp3 left over
+    // from an OpenAI preset) to WAV so switching providers just works.
+    if (format !== "pcm")
+        format = "wav";
+    var apiKey = trimStr(opts.apiKey);
+
+    var tempDir = opts.tempDir || "/tmp/plasmallm_tts";
+    var stamp = Date.now().toString(36) + "_" + Math.random().toString(36).substring(2, 8);
+
+    var jsonFile = tempDir + "/req_" + stamp + ".json";
+    var audioFile = tempDir + "/speech_" + stamp + "." + format;
+    var wavFile = tempDir + "/speech_" + stamp + ".wav";
+
+    var payload = {
+        text: text,
+        voice_id: voice,
+        format: format
+    };
+
+    var payloadStr = JSON.stringify(payload);
+
+    var scriptParts = [
+        "mkdir -p " + shellQuote(tempDir),
+        "printf '%s' " + shellQuote(payloadStr) + " > " + shellQuote(jsonFile),
+        "CODE=$(curl -s -X POST " + shellQuote(url)
+            + " -H 'Content-Type: application/json'"
+            + (apiKey.length ? (" -H 'Authorization: Bearer " + apiKey.replace(/'/g, "'\\''") + "'") : "")
+            + " -d @" + shellQuote(jsonFile)
+            + " -o " + shellQuote(audioFile)
+            + " -w '%{http_code}')",
+        'if [ "$CODE" -lt 200 ] || [ "$CODE" -ge 300 ]; then '
+            + 'cat ' + shellQuote(audioFile) + ' 1>&2; '
+            + 'rm -f ' + shellQuote(jsonFile) + ' ' + shellQuote(audioFile) + '; '
+            + 'exit 1; '
+            + 'fi'
+    ];
+
+    var playParts = [];
+
+    if (format === "pcm") {
+        // Convert raw 24kHz 16-bit mono PCM into standard WAV.
         var pcmToWav = "python3 -c \"import wave, sys; "
             + "d=open('" + audioFile.replace(/'/g, "'\\''") + "','rb').read(); "
             + "w=wave.open('" + wavFile.replace(/'/g, "'\\''") + "','wb'); "
@@ -172,7 +281,8 @@ var DEFAULT_TTS_MODELS = [
     "openai/tts-1",
     "openai/tts-1-hd",
     "tts-1",
-    "tts-1-hd"
+    "tts-1-hd",
+    "deepseek-tts"
 ];
 
 function defaultKnownModels() {
@@ -195,6 +305,11 @@ function fetchModels(endpoint, apiKey, callback) {
     }
 
     var defaultModels = defaultKnownModels();
+    // DeepSeek TTS has no model list; return the sentinel id directly.
+    if (isDeepSeekEndpoint(base)) {
+        callback(null, ["deepseek-tts"]);
+        return;
+    }
 
     function setHeaders(xhr, key) {
         xhr.setRequestHeader("Accept", "application/json");

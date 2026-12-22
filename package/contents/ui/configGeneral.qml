@@ -447,7 +447,9 @@ BaseConfigPage {
         var hasCustom = false;
         for (var i = 0; i < raw.length; i++) {
             if (raw[i].url === "") { hasCustom = true; }
-            list.push({ name: raw[i].name, url: raw[i].url, usesResponsesAPI: !!raw[i].usesResponsesAPI });
+            list.push({ name: raw[i].name, url: raw[i].url,
+                        usesResponsesAPI: !!raw[i].usesResponsesAPI,
+                        defaultModel: raw[i].defaultModel || "" });
         }
         if (!hasCustom) list.unshift({ name: "Custom", url: "", usesResponsesAPI: false });
         return list;
@@ -637,8 +639,8 @@ BaseConfigPage {
             modelCache = nextCache;
             cfg_availableModels = JSON.stringify(nextCache);
         } else {
-            cfg_modelName = "";
-            _allowModelAutoSelect = true;
+            cfg_modelName = (pick && pick.defaultModel) ? pick.defaultModel : "";
+            _allowModelAutoSelect = !cfg_modelName;
         }
         syncEndpointPresetIndex();
         if (apiType === "openai") {
@@ -692,8 +694,8 @@ BaseConfigPage {
             cfg_providerName = p.name;
             cfg_usesResponsesAPI = !!p.usesResponsesAPI;
             if (providerChanged && cfg_apiType !== "exa") {
-                cfg_modelName = "";
-                _allowModelAutoSelect = true;
+                cfg_modelName = p.defaultModel || "";
+                _allowModelAutoSelect = !cfg_modelName;
             }
             if (apiEndpointField)
                 apiEndpointField.text = (p.url && p.url.length > 0) ? p.url : cfg_apiEndpoint;

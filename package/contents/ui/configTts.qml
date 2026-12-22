@@ -16,6 +16,7 @@ import "api.js" as Api
 import "wallet.js" as Wallet
 import "walletCore.js" as WalletCore
 import "tts.js" as Tts
+import "utils.js" as Utils
 import "profiles.js" as Profiles
 
 BaseConfigPage {
@@ -40,6 +41,7 @@ BaseConfigPage {
     readonly property bool isGeminiBackend: (cfg_ttsBackend || "") === "gemini_tts"
     readonly property bool isEndpointBackend: (cfg_ttsBackend || "") === "openai_speech" || isGeminiBackend
     readonly property bool isCustomBackend: (cfg_ttsBackend || "") === "custom_cli"
+    readonly property bool isDeepSeekSelected: Utils.isDeepSeekProvider(cfg_ttsProviderName, cfg_ttsApiEndpoint)
 
     P5Support.DataSource {
         id: ttsTestRunner
@@ -297,6 +299,44 @@ BaseConfigPage {
         syncVoiceCombo();
     }
 
+    function findProviderPreset() {
+        for (var i = 0; i < ttsPresets.length; i++) {
+            if (ttsPresets[i].name === (cfg_ttsProviderName || ""))
+                return { index: i, preset: ttsPresets[i] };
+        }
+        return null;
+    }
+
+    // Fill fields that are missing from a provider preset. This matters for
+    // configs that predate a preset (for example a legacy TTS config whose
+    // provider was already "DeepSeek" before the DeepSeek preset existed, so
+    // switching backends left endpoint/model empty). Existing user values are
+    // never overwritten.
+    function ensureProviderPresetFields() {
+        var found = findProviderPreset();
+        if (!found) return false;
+        var p = found.preset;
+        var changed = false;
+        if (p.url && p.url.length > 0 && (!cfg_ttsApiEndpoint || cfg_ttsApiEndpoint.length === 0)) {
+            cfg_ttsApiEndpoint = p.url;
+            changed = true;
+        }
+        if (p.model && p.model.length > 0 && (!cfg_ttsModelName || cfg_ttsModelName.length === 0)) {
+            cfg_ttsModelName = p.model;
+            changed = true;
+        }
+        if (p.voice && p.voice.length > 0 && (!cfg_ttsVoice || cfg_ttsVoice.length === 0)) {
+            cfg_ttsVoice = p.voice;
+            changed = true;
+        }
+        if (p.responseFormat && p.responseFormat.length > 0
+                && (!cfg_ttsResponseFormat || cfg_ttsResponseFormat.length === 0)) {
+            cfg_ttsResponseFormat = p.responseFormat;
+            changed = true;
+        }
+        return changed;
+    }
+
     function syncBackendCombo() {
         var b = cfg_ttsBackend || "spd_say";
         for (var i = 0; i < ttsBackends.length; i++) {
@@ -325,6 +365,7 @@ BaseConfigPage {
             applyProviderPreset(0);
             return;
         }
+        ensureProviderPresetFields();
         loadWalletKey();
         syncProviderCombo();
         syncVoiceCombo();
@@ -333,10 +374,22 @@ BaseConfigPage {
     function syncVoiceCombo() {
         if (!voiceCombo) return;
         var isGemini = isGeminiBackend || (cfg_ttsModelName || "").indexOf("gemini") >= 0;
-        var list = isGemini ? Tts.knownGeminiVoices() : Tts.knownOpenAiVoices();
+        // Compute from the current config values rather than the cached
+        // binding: applyProviderPreset() updates those properties and calls
+        // this function immediately.
+        var deepSeekSelected = Utils.isDeepSeekProvider(cfg_ttsProviderName, cfg_ttsApiEndpoint);
+        var list = isGemini ? Tts.knownGeminiVoices()
+            : deepSeekSelected ? Tts.knownDeepSeekVoices()
+            : Tts.knownOpenAiVoices();
         voiceCombo.model = list;
-        var cur = cfg_ttsVoice || (isGemini ? "Zephyr" : "alloy");
+        var cur = cfg_ttsVoice || (isGemini ? "Zephyr" : deepSeekSelected ? "stella" : "alloy");
         var idx = list.indexOf(cur);
+        if (idx < 0 && deepSeekSelected) {
+            // DeepSeek only accepts stella/tide; discard a leftover voice
+            // from another provider instead of displaying a value that will
+            // be rejected by the API.
+            cfg_ttsVoice = list[0];
+        }
         voiceCombo.currentIndex = idx >= 0 ? idx : 0;
     }
 
@@ -387,6 +440,7 @@ BaseConfigPage {
         loadModelCache();
         syncBackendCombo();
         syncProviderCombo();
+        ensureProviderPresetFields();
         syncModelCombo();
         syncVoiceCombo();
         loadWalletKey();
@@ -394,13 +448,20 @@ BaseConfigPage {
     }
 
     onCfg_ttsBackendChanged: if (_initialized) syncBackendCombo()
-    onCfg_ttsProviderNameChanged: if (_initialized) syncProviderCombo()
+    onCfg_ttsProviderNameChanged: {
+        if (_initialized) {
+            syncProviderCombo();
+            syncVoiceCombo();
+        }
+    }
     onCfg_ttsApiEndpointChanged: {
         if (!_initialized) return;
         var slot = currentTtsSlot();
         if (slot !== lastKeySlot)
             loadWalletKey();
+        syncVoiceCombo();
     }
+    onIsDeepSeekSelectedChanged: if (_initialized) syncVoiceCombo()
     onCfg_ttsModelNameChanged: {
         if (_initialized) {
             syncModelCombo();
@@ -693,15 +754,15 @@ BaseConfigPage {
 
         ModelPicker {
             id: modelPicker
-            visible: isEndpointBackend
+            visible: isEndpointBackend && !isDeepSeekSelected
             Kirigami.FormData.label: i18n("Model:")
             Layout.fillWidth: true
             Layout.maximumWidth: Kirigami.Units.gridUnit * 28
             modelName: cfg_ttsModelName
             availableModels: configPage.availableModels
             fetchInProgress: configPage.fetchInProgress
-            fetchVisible: isEndpointBackend
-            fetchEnabled: isEndpointBackend && !configPage.fetchInProgress && (cfg_ttsApiEndpoint || "").length > 0
+            fetchVisible: isEndpointBackend && !isDeepSeekSelected
+            fetchEnabled: isEndpointBackend && !isDeepSeekSelected && !configPage.fetchInProgress && (cfg_ttsApiEndpoint || "").length > 0
             fetchTooltip: i18n("Fetch TTS models")
             onModelSelected: function(selected) {
                 cfg_ttsModelName = selected;
@@ -718,7 +779,9 @@ BaseConfigPage {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             Layout.maximumWidth: Kirigami.Units.gridUnit * 22
-            editable: true
+            // DeepSeek only has stella/tide; keep its list fixed so the other
+            // provider voices cannot be selected or typed by mistake.
+            editable: !isDeepSeekSelected
             onActivated: function(index) {
                 if (!_initialized) return;
                 cfg_ttsVoice = currentText;
@@ -736,11 +799,12 @@ BaseConfigPage {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             Layout.maximumWidth: Kirigami.Units.gridUnit * 22
-            model: ["pcm", "mp3"]
-            currentIndex: (cfg_ttsResponseFormat || "pcm") === "mp3" ? 1 : 0
+            readonly property var formatIds: isDeepSeekSelected ? ["wav", "pcm"] : ["pcm", "mp3", "wav"]
+            model: formatIds
+            currentIndex: Math.max(0, formatIds.indexOf(cfg_ttsResponseFormat || "pcm"))
             onActivated: function(index) {
                 if (!_initialized) return;
-                cfg_ttsResponseFormat = index === 1 ? "mp3" : "pcm";
+                cfg_ttsResponseFormat = formatIds[index];
             }
         }
 
@@ -752,6 +816,16 @@ BaseConfigPage {
             font: Kirigami.Theme.smallFont
             opacity: 0.7
             text: i18n("Note: Gemini TTS requires 'pcm'. PlasmaLLM automatically converts the raw 24kHz stream into playable WAV audio.")
+        }
+
+        QQC2.Label {
+            visible: isEndpointBackend && isDeepSeekSelected
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 28
+            wrapMode: Text.WordWrap
+            font: Kirigami.Theme.smallFont
+            opacity: 0.7
+            text: i18n("DeepSeek TTS uses voices Stella (female) and Tide (male). WAV is recommended; PCM is also supported.")
         }
 
         // --- CUSTOM CLI SECTION ---

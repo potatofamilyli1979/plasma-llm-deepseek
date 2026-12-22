@@ -200,6 +200,10 @@ function providerPresets() {
     return [
         { name: "OpenRouter", url: "https://openrouter.ai/api/v1" },
         { name: "OpenAI",     url: "https://api.openai.com/v1" },
+        // DeepSeek's speech endpoint is /v1/tools/asr; it takes no model or
+        // language parameter, so the preset carries a sentinel model id that
+        // the adapter ignores.
+        { name: "DeepSeek",   url: "https://api.deepseek.com/v1", model: "deepseek-asr" },
         { name: "Groq",       url: "https://api.groq.com/openai/v1" },
         { name: "Custom",     url: "" }
     ];

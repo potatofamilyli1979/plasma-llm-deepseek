@@ -2590,6 +2590,91 @@ msgstr "Hulpmiddelen"
 msgid "Custom Tools"
 msgstr "Aangepaste tools"
 
+msgid "Desktop driver service started."
+msgstr "Desktop driver service started."
+
+msgid "Could not start the desktop driver service: %1"
+msgstr "Could not start the desktop driver service: %1"
+
+msgid "Could not start the desktop driver service."
+msgstr "Could not start the desktop driver service."
+
+msgid "Starting desktop driver service…"
+msgstr "Starting desktop driver service…"
+
+msgid "Enable Desktop Automation (driver installed, service not running)"
+msgstr "Enable Desktop Automation (driver installed, service not running)"
+
+msgid "Starting…"
+msgstr "Starting…"
+
+msgid "Start Driver"
+msgstr "Start Driver"
+
+msgid "Start and enable the plasmallm-desktop-driver user service."
+msgstr "Start and enable the plasmallm-desktop-driver user service."
+
+msgid "Reused API key from Text to Speech."
+msgstr "Reused API key from Text to Speech."
+
+msgid ""
+"DeepSeek ASR uploads the recording to /v1/tools/asr. It detects the "
+"language automatically and does not use a model setting."
+msgstr ""
+"DeepSeek ASR uploads the recording to /v1/tools/asr. It detects the "
+"language automatically and does not use a model setting."
+
+msgid "This QML runtime cannot upload binary audio"
+msgstr "This QML runtime cannot upload binary audio"
+
+msgid "Failed to decode audio: %1"
+msgstr "Failed to decode audio: %1"
+
+msgid ""
+"DeepSeek TTS uses voices Stella (female) and Tide (male). WAV is "
+"recommended; PCM is also supported."
+msgstr ""
+"DeepSeek TTS uses voices Stella (female) and Tide (male). WAV is "
+"recommended; PCM is also supported."
+
+msgid "Installed and started the desktop driver."
+msgstr "Installed and started the desktop driver."
+
+msgid "Could not install the desktop driver: %1"
+msgstr "Could not install the desktop driver: %1"
+
+msgid "Could not install the desktop driver."
+msgstr "Could not install the desktop driver."
+
+msgid "Installing the bundled desktop driver…"
+msgstr "Installing the bundled desktop driver…"
+
+msgid "Installing…"
+msgstr "Installing…"
+
+msgid "Install Driver"
+msgstr "Install Driver"
+
+msgid "Install and enable the bundled PlasmaLLM desktop driver."
+msgstr "Install and enable the bundled PlasmaLLM desktop driver."
+
+
+msgid "Laptop function key:"
+msgstr "Laptop function key:"
+
+msgid "Open the chat and start listening when pressed"
+msgstr "Open the chat and start listening when pressed"
+
+msgid ""
+"On Lenovo IdeaPad/Yoga models where the Fn action shares a key with Ctrl, "
+"press Fn + that key. This works even when FnLock is on. Press it again to "
+"stop and send the recording."
+msgstr ""
+"On Lenovo IdeaPad/Yoga models where the Fn action shares a key with Ctrl, "
+"press Fn + that key. This works even when FnLock is on. Press it again to "
+"stop and send the recording."
+
+
 #~ msgid "Chat"
 #~ msgstr "Chat"
 

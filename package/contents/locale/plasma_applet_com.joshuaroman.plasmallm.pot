@@ -2332,3 +2332,79 @@ msgstr ""
 
 msgid "Custom Tools"
 msgstr ""
+
+msgid "Desktop driver service started."
+msgstr ""
+
+msgid "Could not start the desktop driver service: %1"
+msgstr ""
+
+msgid "Could not start the desktop driver service."
+msgstr ""
+
+msgid "Starting desktop driver service…"
+msgstr ""
+
+msgid "Enable Desktop Automation (driver installed, service not running)"
+msgstr ""
+
+msgid "Starting…"
+msgstr ""
+
+msgid "Start Driver"
+msgstr ""
+
+msgid "Start and enable the plasmallm-desktop-driver user service."
+msgstr ""
+
+msgid "Reused API key from Text to Speech."
+msgstr ""
+
+msgid ""
+"DeepSeek ASR uploads the recording to /v1/tools/asr. It detects the "
+"language automatically and does not use a model setting."
+msgstr ""
+
+msgid "This QML runtime cannot upload binary audio"
+msgstr ""
+
+msgid "Failed to decode audio: %1"
+msgstr ""
+
+msgid ""
+"DeepSeek TTS uses voices Stella (female) and Tide (male). WAV is "
+"recommended; PCM is also supported."
+msgstr ""
+
+msgid "Installed and started the desktop driver."
+msgstr ""
+
+msgid "Could not install the desktop driver: %1"
+msgstr ""
+
+msgid "Could not install the desktop driver."
+msgstr ""
+
+msgid "Installing the bundled desktop driver…"
+msgstr ""
+
+msgid "Installing…"
+msgstr ""
+
+msgid "Install Driver"
+msgstr ""
+
+msgid "Install and enable the bundled PlasmaLLM desktop driver."
+msgstr ""
+
+msgid "Laptop function key:"
+msgstr ""
+
+msgid "Open the chat and start listening when pressed"
+msgstr ""
+
+msgid ""
+"On Lenovo IdeaPad/Yoga models where the Fn action shares a key with Ctrl, "
+"press Fn + that key. This works even when FnLock is on. Press it again to "
+"stop and send the recording."
+msgstr ""

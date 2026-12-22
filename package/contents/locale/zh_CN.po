@@ -2445,6 +2445,86 @@ msgstr "工具"
 msgid "Custom Tools"
 msgstr "自定义工具"
 
+msgid "Desktop driver service started."
+msgstr "桌面驱动服务已启动。"
+
+msgid "Could not start the desktop driver service: %1"
+msgstr "无法启动桌面驱动服务：%1"
+
+msgid "Could not start the desktop driver service."
+msgstr "无法启动桌面驱动服务。"
+
+msgid "Starting desktop driver service…"
+msgstr "正在启动桌面驱动服务…"
+
+msgid "Enable Desktop Automation (driver installed, service not running)"
+msgstr "启用桌面自动化（已安装驱动，但服务未运行）"
+
+msgid "Starting…"
+msgstr "正在启动…"
+
+msgid "Start Driver"
+msgstr "启动驱动"
+
+msgid "Start and enable the plasmallm-desktop-driver user service."
+msgstr "启动并启用 plasmallm-desktop-driver 用户服务。"
+
+msgid "Reused API key from Text to Speech."
+msgstr "已复用文字转语音的 API 密钥。"
+
+msgid ""
+"DeepSeek ASR uploads the recording to /v1/tools/asr. It detects the "
+"language automatically and does not use a model setting."
+msgstr "DeepSeek 语音识别会将录音上传到 /v1/tools/asr。它会自动检测语言，不使用模型设置。"
+
+msgid "This QML runtime cannot upload binary audio"
+msgstr "当前 QML 运行时无法上传二进制音频"
+
+msgid "Failed to decode audio: %1"
+msgstr "音频解码失败：%1"
+
+msgid ""
+"DeepSeek TTS uses voices Stella (female) and Tide (male). WAV is "
+"recommended; PCM is also supported."
+msgstr "DeepSeek 文字转语音提供 Stella（女声）和 Tide（男声）两种音色。推荐使用 WAV，也支持 PCM。"
+
+msgid "Installed and started the desktop driver."
+msgstr "已安装并启动桌面驱动。"
+
+msgid "Could not install the desktop driver: %1"
+msgstr "无法安装桌面驱动：%1"
+
+msgid "Could not install the desktop driver."
+msgstr "无法安装桌面驱动。"
+
+msgid "Installing the bundled desktop driver…"
+msgstr "正在安装内置的桌面驱动…"
+
+msgid "Installing…"
+msgstr "正在安装…"
+
+msgid "Install Driver"
+msgstr "安装驱动"
+
+msgid "Install and enable the bundled PlasmaLLM desktop driver."
+msgstr "安装并启用内置的 PlasmaLLM 桌面驱动。"
+
+
+msgid "Laptop function key:"
+msgstr "笔记本功能键："
+
+msgid "Open the chat and start listening when pressed"
+msgstr "按下时打开聊天并开始接收语音"
+
+msgid ""
+"On Lenovo IdeaPad/Yoga models where the Fn action shares a key with Ctrl, "
+"press Fn + that key. This works even when FnLock is on. Press it again to "
+"stop and send the recording."
+msgstr ""
+"在 Fn 动作与 Ctrl 共用按键的联想 IdeaPad/Yoga 机型上，按 Fn + 该键。即使 FnLock "
+"灯亮着也可以使用。再次按下可停止录音并发送。"
+
+
 #~ msgid "Chat"
 #~ msgstr "聊天"
 

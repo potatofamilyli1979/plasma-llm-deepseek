@@ -71,6 +71,12 @@ PlasmoidItem {
     // Latched toggle recording should keep the panel open when focus leaves.
     property bool voiceLatched: false
     property bool _voiceSavedPreventClose: false
+    // --- Laptop function key (Lenovo IdeaPad/Yoga Fn action) ---
+    readonly property bool fnKeyEnabled: !!Plasmoid.configuration.sttFunctionKeyEnabled
+    property bool _fnKeyListenerWanted: false
+    property bool _fnKeyListenerActive: false
+    property bool _fnKeyStartAfterKill: false
+    property bool _fnKeyVoicePending: false
     // Bind STT fields so the mic reappears when Speech-to-Text config changes.
     readonly property bool sttAvailable: {
         var _en = Plasmoid.configuration.sttEnabled;
@@ -355,12 +361,76 @@ PlasmoidItem {
         var provider = Plasmoid.configuration.sttProviderName || "";
         var endpoint = Plasmoid.configuration.sttApiEndpoint || "";
         var slot = Api.sttKeySlot(provider, endpoint);
+        var fallback = fallbackMap();
+
+        function finish(key) {
+            callback(null, key || "");
+        }
+
+        function reuseChatProfileKey() {
+            var profiles = Profiles.loadProfiles(Plasmoid.configuration) || [];
+            var activeId = Plasmoid.configuration.activeProfileId;
+            var checkList = [];
+            var active = Profiles.getActive(profiles, activeId);
+            if (active) checkList.push(active);
+            for (var i = 0; i < profiles.length; i++) {
+                if (!active || profiles[i].id !== active.id)
+                    checkList.push(profiles[i]);
+            }
+
+            function checkNext(idx) {
+                if (idx >= checkList.length) {
+                    finish(fallbackKeyForSlot(slot) || "");
+                    return;
+                }
+                var p = checkList[idx];
+                var matches = (p.providerName && p.providerName.toLowerCase() === provider.toLowerCase())
+                    || (p.apiEndpoint && WalletCore.normalizeEndpoint(p.apiEndpoint) === WalletCore.normalizeEndpoint(endpoint));
+                if (!matches) {
+                    checkNext(idx + 1);
+                    return;
+                }
+                var cSlot = Api.chatKeySlot(p.id, p.apiType || "openai", p.providerName || "", p.apiEndpoint || "", null);
+                Wallet.readKey(DBus, cSlot, Api.legacyKeySlots(p.id, p.apiType || "openai", p.providerName || "", p.apiEndpoint || "", null),
+                    fallback, "",
+                    function(chatRes) {
+                        var cKey = (chatRes && chatRes.key) ? chatRes.key :
+                            WalletCore.lookupFallback(fallback, [cSlot], "");
+                        if (cKey && cKey.length > 0)
+                            finish(cKey);
+                        else
+                            checkNext(idx + 1);
+                    }
+                );
+            }
+            checkNext(0);
+        }
+
         Wallet.readKey(DBus, slot, Api.sttLegacyKeySlots(provider, endpoint),
-            fallbackMap(), "",
+            fallback, "",
             function(res) {
                 if (res && res.available)
                     root.walletAvailable = true;
-                callback(null, (res && res.key) || fallbackKeyForSlot(slot) || "");
+                var key = (res && res.key) || fallbackKeyForSlot(slot) || "";
+                if (key.length > 0) {
+                    finish(key);
+                    return;
+                }
+
+                // Fall back to the TTS key for the same provider/endpoint.
+                var ttsSlot = Api.ttsKeySlot(provider, endpoint);
+                Wallet.readKey(DBus, ttsSlot, Api.ttsLegacyKeySlots(provider, endpoint),
+                    fallback, "",
+                    function(ttsRes) {
+                        var ttsKey = (ttsRes && ttsRes.key) ? ttsRes.key :
+                            WalletCore.lookupFallback(fallback, [ttsSlot], "");
+                        if (ttsKey && ttsKey.length > 0) {
+                            finish(ttsKey);
+                            return;
+                        }
+                        reuseChatProfileKey();
+                    }
+                );
             }
         );
     }
@@ -1070,6 +1140,60 @@ PlasmoidItem {
         }
     }
 
+    function fnKeyListenerCommand() {
+        var scriptPath = Qt.resolvedUrl("hotkey/hotkey_wait.py").toString();
+        if (scriptPath.indexOf("file://") === 0)
+            scriptPath = scriptPath.substring(7);
+        try {
+            scriptPath = decodeURIComponent(scriptPath);
+        } catch (e) {}
+        var safePath = scriptPath.replace(/'/g, "'\\''");
+        return "python3 '" + safePath + "' 'Ideapad extra buttons' 0x109";
+    }
+
+    // Kill any listener left over from a previous plasmashell instance, then
+    // start one that waits for the next key press.
+    function beginFnKeyFeature() {
+        if (!fnKeyEnabled)
+            return;
+        _fnKeyListenerWanted = true;
+        fnKeyRetryTimer.stop();
+        if (_fnKeyListenerActive)
+            return;
+        _fnKeyStartAfterKill = true;
+        fnKeyControl.connectSource("pkill -f '[h]otkey_wait[.]py' 2>/dev/null; true");
+    }
+
+    function startFnKeyListener() {
+        if (!_fnKeyListenerWanted || _fnKeyListenerActive)
+            return;
+        fnKeyRetryTimer.stop();
+        _fnKeyListenerActive = true;
+        fnKeyListener.connectSource(fnKeyListenerCommand());
+    }
+
+    function stopFnKeyFeature() {
+        _fnKeyListenerWanted = false;
+        _fnKeyStartAfterKill = false;
+        fnKeyRetryTimer.stop();
+        fnKeyVoiceTimer.stop();
+        _fnKeyVoicePending = false;
+        if (_fnKeyListenerActive) {
+            _fnKeyListenerActive = false;
+            fnKeyListener.disconnectSource(fnKeyListenerCommand());
+        }
+        fnKeyControl.connectSource("pkill -f '[h]otkey_wait[.]py' 2>/dev/null; true");
+    }
+
+    function handleFnKeyActivation() {
+        if (!fnKeyEnabled)
+            return;
+        if (!root.expanded)
+            root.expanded = true;
+        _fnKeyVoicePending = true;
+        fnKeyVoiceTimer.restart();
+    }
+
     function processVoiceRecording(filePath, format) {
         clearVoiceSessionFlags();
         if (!filePath || String(filePath).length === 0) {
@@ -1228,6 +1352,69 @@ PlasmoidItem {
                 stderr: data.stderr || "",
                 exitCode: exitCode
             });
+        }
+    }
+
+    P5Support.DataSource {
+        id: fnKeyListener
+        engine: "executable"
+        connectedSources: []
+        onNewData: function(source, data) {
+            var exitCode = data["exit code"];
+            if (exitCode === undefined)
+                return;
+            disconnectSource(source);
+            root._fnKeyListenerActive = false;
+            var triggered = exitCode === 0
+                && String(data.stdout || "").indexOf("TRIGGER") !== -1;
+            if (triggered && root._fnKeyListenerWanted) {
+                root.handleFnKeyActivation();
+            } else if (!triggered && root._fnKeyListenerWanted) {
+                var detail = String(data.stderr || "").replace(/^\s+|\s+$/g, "");
+                if (detail.length > 0)
+                    console.warn("PlasmaLLM: function key listener stopped:", detail);
+            }
+            if (root._fnKeyListenerWanted) {
+                fnKeyRetryTimer.interval = triggered ? 50 : 3000;
+                fnKeyRetryTimer.restart();
+            }
+        }
+    }
+
+    P5Support.DataSource {
+        id: fnKeyControl
+        engine: "executable"
+        connectedSources: []
+        onNewData: function(source, data) {
+            if (data["exit code"] === undefined)
+                return;
+            var startAfterKill = root._fnKeyStartAfterKill;
+            root._fnKeyStartAfterKill = false;
+            disconnectSource(source);
+            if (startAfterKill && root._fnKeyListenerWanted)
+                root.startFnKeyListener();
+        }
+    }
+
+    Timer {
+        id: fnKeyRetryTimer
+        repeat: false
+        onTriggered: root.startFnKeyListener()
+    }
+
+    Timer {
+        id: fnKeyVoiceTimer
+        interval: 150
+        repeat: false
+        onTriggered: {
+            if (!root._fnKeyVoicePending)
+                return;
+            if (!root.expanded) {
+                fnKeyVoiceTimer.restart();
+                return;
+            }
+            root._fnKeyVoicePending = false;
+            root.toggleVoiceInput();
         }
     }
 
@@ -4731,6 +4918,10 @@ PlasmoidItem {
         function onTtsStyleHintChanged() { if (systemPromptReady) initSystemPrompt(); }
         function onTtsAutoReadChanged() { if (systemPromptReady) initSystemPrompt(); }
         function onTtsAutoReadOnlyVoicePromptedChanged() { if (systemPromptReady) initSystemPrompt(); }
+        function onSttFunctionKeyEnabledChanged() {
+            if (root.fnKeyEnabled) root.beginFnKeyFeature();
+            else root.stopFnKeyFeature();
+        }
         function onApiKeyChanged() {
             // Legacy single-slot config field; only meaningful before migration.
             if (Plasmoid.configuration.apiKey) root.apiKey = Plasmoid.configuration.apiKey;
@@ -5140,6 +5331,8 @@ fi
                 }
             }
         }
+        if (root.fnKeyEnabled)
+            root.beginFnKeyFeature();
     }
 
     onExpandedChanged: function(expanded) {
@@ -5183,4 +5376,3 @@ fi
         }
     }
     }
-

@@ -18,7 +18,9 @@ function isConfigured(conn) {
         return false;
     if (!conn.endpoint || String(conn.endpoint).length === 0)
         return false;
-    if (!conn.model || String(conn.model).length === 0)
+    // DeepSeek ASR has no model parameter; the sentinel model is optional.
+    if (!isDeepSeekEndpoint(conn.endpoint)
+            && (!conn.model || String(conn.model).length === 0))
         return false;
     return true;
 }
@@ -41,6 +43,25 @@ function hostOf(endpoint) {
 function isOpenAiHost(endpoint) {
     var h = hostOf(endpoint);
     return h === "api.openai.com" || h === "openai.com";
+}
+
+function isDeepSeekEndpoint(endpoint) {
+    var h = hostOf(endpoint);
+    return h === "api.deepseek.com" || h === "deepseek.com" ||
+           (h.length > 12 && h.slice(-12) === ".deepseek.com");
+}
+
+function deepSeekToolUrl(endpoint, tool) {
+    var base = String(endpoint || "").replace(/\/+$/, "");
+    if (/\/tools\/(asr|tts)$/i.test(base))
+        return base;
+    if (!/\/v1$/i.test(base))
+        base += "/v1";
+    return base + "/tools/" + tool;
+}
+
+function knownDeepSeekSttModels() {
+    return ["deepseek-asr"];
 }
 
 function parseModelIds(responseText) {
@@ -78,6 +99,11 @@ function fetchModels(endpoint, apiKey, callback) {
     var base = (endpoint || "").replace(/\/+$/, "");
     if (!base) {
         callback(i18n("STT endpoint is not configured"), null);
+        return;
+    }
+    // DeepSeek exposes no speech-model list; /models only returns chat models.
+    if (isDeepSeekEndpoint(base)) {
+        callback(null, knownDeepSeekSttModels(), 200);
         return;
     }
 
@@ -158,6 +184,10 @@ function transcribe(opts) {
         callback(i18n("No audio data to transcribe"), null);
         return;
     }
+    if (isDeepSeekEndpoint(endpoint)) {
+        transcribeDeepSeek(opts, endpoint, callback);
+        return;
+    }
     if (!opts.model || String(opts.model).length === 0) {
         callback(i18n("STT model is not configured"), null);
         return;
@@ -219,6 +249,159 @@ function transcribe(opts) {
 
     try {
         xhr.send(JSON.stringify(body));
+    } catch (sendErr) {
+        callback(i18n("STT request failed: %1", sendErr.message || String(sendErr)), null);
+    }
+}
+
+var BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+var _base64Lookup = null;
+
+function base64Value(ch) {
+    if (!_base64Lookup) {
+        _base64Lookup = {};
+        for (var i = 0; i < BASE64_CHARS.length; i++)
+            _base64Lookup[BASE64_CHARS.charAt(i)] = i;
+    }
+    var v = _base64Lookup[ch];
+    return v === undefined ? -1 : v;
+}
+
+function base64ToBytes(b64) {
+    var s = String(b64 || "").replace(/[^A-Za-z0-9+/=]/g, "");
+    if (!s.length)
+        return new Uint8Array(0);
+    var padding = 0;
+    if (s.charAt(s.length - 1) === "=") padding++;
+    if (s.charAt(s.length - 2) === "=") padding++;
+    var outLen = Math.floor(s.length * 3 / 4) - padding;
+    if (outLen < 0) outLen = 0;
+    var out = new Uint8Array(outLen);
+    var outIdx = 0;
+    for (var i = 0; i < s.length; i += 4) {
+        var c0 = base64Value(s.charAt(i));
+        var c1 = base64Value(s.charAt(i + 1));
+        var c2 = base64Value(s.charAt(i + 2));
+        var c3 = base64Value(s.charAt(i + 3));
+        if (c0 < 0 || c1 < 0) continue;
+        if (c2 < 0) c2 = 0;
+        if (c3 < 0) c3 = 0;
+        var n = (c0 << 18) | (c1 << 12) | (c2 << 6) | c3;
+        if (outIdx < outLen) out[outIdx++] = (n >> 16) & 255;
+        if (outIdx < outLen) out[outIdx++] = (n >> 8) & 255;
+        if (outIdx < outLen) out[outIdx++] = n & 255;
+    }
+    return out;
+}
+
+function asciiBytes(str) {
+    var out = new Uint8Array(str.length);
+    for (var i = 0; i < str.length; i++)
+        out[i] = str.charCodeAt(i) & 255;
+    return out;
+}
+
+function buildMultipartAudioBody(audioBytes, filename, mimeType, boundary) {
+    var head = "--" + boundary + "\r\n"
+        + "Content-Disposition: form-data; name=\"file\"; filename=\"" + filename + "\"\r\n"
+        + "Content-Type: " + mimeType + "\r\n\r\n";
+    var tail = "\r\n--" + boundary + "--\r\n";
+    var headBytes = asciiBytes(head);
+    var tailBytes = asciiBytes(tail);
+    var body = new Uint8Array(headBytes.length + audioBytes.length + tailBytes.length);
+    body.set(headBytes, 0);
+    body.set(audioBytes, headBytes.length);
+    body.set(tailBytes, headBytes.length + audioBytes.length);
+    return body;
+}
+
+/**
+ * DeepSeek speech-to-text (POST /v1/tools/asr).
+ *
+ * DeepSeek takes a multipart/form-data upload in a `file` field (16-bit PCM
+ * WAV or Ogg Opus), has no model/language parameters, and returns
+ * { request_id, text, duration_ms }. QML's XMLHttpRequest supports
+ * ArrayBuffer bodies, so the request is assembled as raw multipart bytes.
+ */
+function transcribeDeepSeek(opts, endpoint, callback) {
+    if (typeof Uint8Array === "undefined" || typeof ArrayBuffer === "undefined") {
+        callback(i18n("This QML runtime cannot upload binary audio"), null);
+        return;
+    }
+
+    var format = String(opts.format || "wav").toLowerCase();
+    if (format === "wave") format = "wav";
+    if (format === "mpeg" || format === "mpga") format = "mp3";
+    var mimeType = "audio/wav";
+    if (format === "ogg" || format === "opus") {
+        format = "ogg";
+        mimeType = "audio/ogg";
+    } else if (format !== "wav") {
+        mimeType = "audio/" + format;
+    }
+
+    var audioBytes;
+    try {
+        audioBytes = base64ToBytes(opts.audioBase64);
+    } catch (decodeErr) {
+        callback(i18n("Failed to decode audio: %1", decodeErr.message || String(decodeErr)), null);
+        return;
+    }
+    if (!audioBytes || audioBytes.length === 0) {
+        callback(i18n("No audio data to transcribe"), null);
+        return;
+    }
+
+    var boundary = "----PlasmaLLMDeepSeek" + Date.now().toString(36)
+        + Math.random().toString(36).substring(2, 10);
+    var body = buildMultipartAudioBody(audioBytes, "audio." + format, mimeType, boundary);
+
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", deepSeekToolUrl(endpoint, "asr"));
+    xhr.timeout = 300000;
+    xhr.setRequestHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
+    if (opts.apiKey && String(opts.apiKey).length > 0)
+        xhr.setRequestHeader("Authorization", "Bearer " + opts.apiKey);
+
+    xhr.ontimeout = function() {
+        callback(i18n("Speech-to-text request timed out"), null);
+    };
+
+    xhr.onreadystatechange = function() {
+        if (xhr.readyState !== XMLHttpRequest.DONE)
+            return;
+        if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+                var response = JSON.parse(xhr.responseText);
+                var text = (response && typeof response.text === "string") ? response.text : "";
+                callback(null, { text: text });
+            } catch (e) {
+                callback(i18n("Failed to parse STT response: %1", e.message || String(e)), null);
+            }
+            return;
+        }
+        var detail = "";
+        try {
+            var errObj = JSON.parse(xhr.responseText);
+            if (errObj && errObj.error) {
+                if (typeof errObj.error === "string")
+                    detail = errObj.error;
+                else if (errObj.error.message)
+                    detail = errObj.error.message;
+            } else if (errObj && errObj.message) {
+                detail = errObj.message;
+            }
+        } catch (e2) {
+            detail = (xhr.responseText || "").substring(0, 240);
+        }
+        if (detail)
+            callback(i18n("STT failed (HTTP %1): %2", xhr.status, detail), null);
+        else
+            callback(i18n("STT failed (HTTP %1)", xhr.status), null);
+    };
+
+    try {
+        xhr.send(body.buffer);
     } catch (sendErr) {
         callback(i18n("STT request failed: %1", sendErr.message || String(sendErr)), null);
     }

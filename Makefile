@@ -19,6 +19,7 @@ FLATPAK_MANIFEST := flatpak/$(WIDGET_ID).yml
 FLATPAK_BUILDER ?= flatpak-builder
 
 .PHONY: all package package-no-i18n do-package translations install install-dev remove clean check-translations test \
+	install-driver \
 	standalone standalone-no-i18n do-standalone install-standalone remove-standalone run-standalone \
 	flatpak install-flatpak release release-no-i18n
 
@@ -46,6 +47,7 @@ test:
 	node tests/utils.mjs
 	node tests/tts.mjs
 	node tests/gemini_tts.mjs
+	node tests/deepseek.mjs
 
 # Translations
 translations: check-translations $(MO_FILES)
@@ -213,6 +215,10 @@ install-dev:
 	@rm -rf $(HOME)/.local/share/plasma/plasmoids/$(WIDGET_ID)
 	@ln -sfv $$(pwd)/$(PACKAGE_DIR) $(HOME)/.local/share/plasma/plasmoids/$(WIDGET_ID)
 	@echo "Dev install complete. Restart Plasma to load: plasmashell --replace &"
+
+install-driver:
+	@bash $(PACKAGE_DIR)/contents/ui/desktopDriver/install.sh
+	@echo "Desktop driver installed and enabled."
 
 remove:
 	@echo "Removing PlasmaLLM..."

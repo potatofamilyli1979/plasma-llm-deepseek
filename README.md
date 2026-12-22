@@ -12,13 +12,15 @@ PlasmaLLM is designed for quick tasks and system-integrated workflows—not as a
 
 ## Features
 
-- **Multi-Provider Support**: Connects to Ollama, LM Studio, OpenAI, Anthropic Claude, Google Gemini, OpenCode Zen/Go, and any OpenAI-compatible API.
+- **Multi-Provider Support**: Connects to Ollama, LM Studio, OpenAI, Anthropic Claude, Google Gemini, OpenCode Zen/Go, DeepSeek, and any OpenAI-compatible API. Choosing the built-in DeepSeek preset fills in the endpoint and default `deepseek-flash` model; only an API key is required.
 - **System Awareness**: Optionally gathers hardware, OS, and environment info to provide context for assistant responses.
 - **Tool-Calling System**: Modular architecture allowing LLMs to interact with the filesystem, run shell commands, and fetch web data (with user approval).
 - **Interactive Terminal Blocks**: View, copy, or execute suggested terminal commands. Supports session multiplexing via `tmux` or `screen`.
 - **Web Search Integration**: Native support for DuckDuckGo and SearXNG.
 - **Vision Support**: Supports image attachments for providers with multimodal capabilities (e.g., Gemini).
-- **Voice Input (STT)**: Hold-to-talk microphone that transcribes via an OpenAI-compatible `/audio/transcriptions` API (e.g. OpenRouter `openai/gpt-transcribe`) or a local OpenAI Whisper CLI, then sends the text to your active chat profile.
+- **Voice Input (STT)**: Hold-to-talk microphone that transcribes via an OpenAI-compatible `/audio/transcriptions` API (e.g. OpenRouter `openai/gpt-transcribe`), DeepSeek's built-in `/v1/tools/asr`, or a local OpenAI Whisper CLI, then sends the text to your active chat profile.
+- **Text to Speech (TTS)**: Reads replies aloud through a local speech-dispatcher voice, a custom command, Gemini/OpenAI speech endpoints, or DeepSeek's built-in `/v1/tools/tts` (Stella/Tide voices).
+- **Desktop Automation**: Optional LLM-driven screenshots, clicks and keyboard input through the PlasmaLLM desktop driver. Settings detects an installed driver and can start its user service directly.
 - **Secure Storage**: Integrates with KWallet for secure management of API keys and secrets.
 - **Markdown Rendering**: Full support for markdown, including syntax highlighting for code blocks and LaTeX for mathematical notation.
 - **Context Compaction**: Save tokens and speed up local model processing by reducing the size of the context that needs to process.
@@ -45,6 +47,15 @@ PlasmaLLM is designed for quick tasks and system-integrated workflows—not as a
 5. Click **Fetch models** (this queries transcription models — OpenRouter does **not** list them on the normal chat model list).
 6. Select a model such as `openai/gpt-transcribe`, save your API key.
 
+#### DeepSeek
+
+DeepSeek has a dedicated speech-to-text endpoint at `https://api.deepseek.com/v1/tools/asr` (16-bit WAV or Ogg Opus, up to 120 seconds per request).
+
+1. Select the **OpenAI-compatible transcriptions** backend.
+2. Choose the **DeepSeek** provider preset. The endpoint and model fields are filled in automatically.
+3. Save your DeepSeek API key. If the same provider is already used by a chat profile, PlasmaLLM offers that key automatically.
+4. DeepSeek detects the language from the audio; the language hint is not sent.
+
 #### OpenAI Whisper (local CLI)
 
 4. Select **OpenAI Whisper (local CLI)**.
@@ -61,6 +72,39 @@ Then, for either backend:
    - **Toggle**: click to start, click again to stop and send.
 10. Optional: set a **Voice shortcut** (default **Ctrl+M**) while the panel is open and focused. It follows the same **Mic button** mode (auto / hold / toggle). Clear the field to disable. To open the panel from elsewhere, use **Activate widget** on the dialog’s Shortcuts page.
 11. Your **active chat profile** (General page) is still used for the conversation; STT is only the speech engine.
+
+#### Laptop function key (Lenovo IdeaPad/Yoga)
+
+Some IdeaPad/Yoga laptops share the Fn action with the Ctrl key. With FnLock on, the key alone acts as Ctrl; the Fn action is reported by the kernel as `KEY_UNKNOWN` (MSC scan code `0x109`) on the **Ideapad extra buttons** device, which ordinary KDE shortcut capture cannot use.
+
+Enable **Configure PlasmaLLM → Speech to Text → Laptop function key → Open the chat and start listening when pressed**. PlasmaLLM then runs a small user-level listener for that device:
+
+- Press **Fn + the shared Ctrl/function key** to open the chat and start recording.
+- Press it again to stop and send the recording.
+- The key's normal Ctrl behavior is unchanged, and FnLock may stay on.
+
+The listener needs read access to `/dev/input/event*` (the normal udev `uaccess` ACL for the logged-in seat covers this). It is stopped when the option is disabled.
+
+### Text to speech setup (DeepSeek)
+
+1. Open **Configure PlasmaLLM → Text to Speech**.
+2. Enable **text-to-speech output**.
+3. Choose **OpenRouter / OpenAI speech endpoint**, then pick the **DeepSeek** provider preset.
+4. Select a voice (`stella` or `tide`) and save your DeepSeek API key. The key is reused from chat/STT when available. WAV is the recommended format; PCM is also supported.
+
+### Desktop automation setup
+
+Desktop automation uses the [PlasmaLLM Desktop Driver](https://github.com/joshuaeroman/plasmallm-desktop-driver), a D-Bus service. Its runtime files are bundled with the widget, so **Configure PlasmaLLM → Tools → Install Driver** can install it locally (to `~/.local/share/plasmallm-desktop-driver`) and enable the user service without root. The driver needs Python 3, PyGObject, dbus-python, Pillow, a PySide6/PyQt6 GUI binding and GStreamer/PipeWire; the install button runs the dependency check first and reports anything missing.
+
+From a source checkout, `make install-driver` runs the same bundled installer from the command line.
+
+If you installed the distro package instead, enable and start its user service:
+
+```bash
+systemctl --user enable --now plasmallm-desktop-driver.service
+```
+
+In **Configure PlasmaLLM → Tools**, the Desktop Automation checkbox becomes selectable when the driver is installed. If the service is not running, use **Start Driver** on that page (or check the box) to start and enable it. The status is picked up automatically within a few seconds.
 
 ---
 
@@ -190,4 +234,3 @@ This project is licensed under the [GNU General Public License v2.0 or later](LI
 ## AI Disclosure
 
 This project was created with extensive use of AI-based tooling.
-

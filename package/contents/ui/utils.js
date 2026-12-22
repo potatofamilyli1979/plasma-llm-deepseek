@@ -42,6 +42,38 @@ function isOpenRouterProvider(providerName, endpoint) {
            isOpenRouterEndpoint(endpoint);
 }
 
+// DeepSeek API host: api.deepseek.com, deepseek.com, or *.deepseek.com.
+function isDeepSeekHost(host) {
+    host = String(host || "").toLowerCase();
+    return host === "api.deepseek.com" || host === "deepseek.com" ||
+           (host.length > 12 && host.slice(-12) === ".deepseek.com");
+}
+
+function isDeepSeekEndpoint(endpoint) {
+    return isDeepSeekHost(hostOf(endpoint));
+}
+
+// DeepSeek by provider preset name (e.g. "DeepSeek", "deepseek") or by
+// endpoint host. DeepSeek's speech endpoints (/tools/asr, /tools/tts) do not
+// follow the OpenAI wire format, so adapters and settings pages use this to
+// route the request correctly.
+function isDeepSeekProvider(providerName, endpoint) {
+    return String(providerName || "").toLowerCase().indexOf("deepseek") !== -1 ||
+           isDeepSeekEndpoint(endpoint);
+}
+
+// Build the DeepSeek speech tool URL from an API base such as
+// https://api.deepseek.com/v1 (a bare host gets /v1 appended, and an endpoint
+// that already points at the tool is left alone). `tool` is "asr" or "tts".
+function deepSeekToolUrl(endpoint, tool) {
+    var base = String(endpoint || "").replace(/\/+$/, "");
+    if (/\/tools\/(asr|tts)$/i.test(base))
+        return base;
+    if (!/\/v1$/i.test(base))
+        base += "/v1";
+    return base + "/tools/" + tool;
+}
+
 // Command Code Provider API host: commandcode.ai or *.commandcode.ai.
 function isCommandCodeHost(host) {
     host = String(host || "").toLowerCase();
