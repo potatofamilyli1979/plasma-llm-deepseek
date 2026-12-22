@@ -10,6 +10,61 @@ PlasmaLLM is a system-aware AI assistant widget for the KDE Plasma 6 desktop. It
 
 PlasmaLLM is designed for quick tasks and system-integrated workflows—not as a replacement for full-featured chat applications. It excels at answering technical questions about your system, running terminal commands, and providing an agentic interface for desktop automation.
 
+> **This is a customized fork of the original [PlasmaLLM](https://github.com/joshuaeroman/plasmallm) by Joshua Roman.** The original app, KDE Store page, releases and desktop driver remain available at the links in [Original project links](#original-project-links). This fork adds the DeepSeek-focused features and local enhancements described below.
+
+## What this fork changes
+
+Based on upstream commit `bba3ac8` (PlasmaLLM 3.4.0 line).
+
+### DeepSeek chat, speech-to-text and text-to-speech
+
+- **Chat**: the built-in DeepSeek provider preset now sets the default model `deepseek-flash`, so selecting DeepSeek and saving an API key is enough to start chatting.
+- **Speech-to-text**: native DeepSeek support using `POST https://api.deepseek.com/v1/tools/asr` (multipart upload; 16-bit PCM WAV or Ogg Opus; no model or language parameter is sent).
+- **Text-to-speech**: native DeepSeek support using `POST https://api.deepseek.com/v1/tools/tts` with only the API-supported voices `stella` / `tide` and formats `wav` / `pcm`. Selecting DeepSeek restricts the Voice dropdown to those two voices.
+- **API key reuse**: a key saved for one DeepSeek chat profile is reused by Speech to Text and Text to Speech (and vice versa), including legacy DeepSeek configurations.
+- **Legacy config repair**: existing DeepSeek TTS configurations with a missing endpoint/model are filled in automatically when the settings page is opened.
+- **Other providers are unchanged**: OpenAI, OpenRouter, Anthropic, Gemini, Ollama, LM Studio and the other presets remain available.
+
+#### DeepSeek quick start
+
+1. **General**: choose the OpenAI-compatible API type and the **DeepSeek** provider, then save your API key. The default model `deepseek-flash` is already filled in.
+2. **Speech to Text**: choose the **OpenAI-compatible transcriptions** backend and the **DeepSeek** provider; the endpoint and model are filled in automatically.
+3. **Text to Speech**: choose the **OpenRouter / OpenAI speech endpoint** backend and the **DeepSeek** provider, then pick `stella` or `tide` and `wav` or `pcm`.
+
+The same API key is reused across these three settings when the provider/endpoint match.
+
+### Desktop automation
+
+- The desktop driver runtime is bundled in `package/contents/ui/desktopDriver`.
+- **Configure PlasmaLLM → Tools** can detect an installed driver, distinguish it from a running driver service, and provide **Install Driver** / **Start Driver** actions. Enable/start is done as a user service without root.
+- `make install-driver` runs the same bundled installer from the command line.
+
+### Laptop function key
+
+- Added a small user-level listener for the Fn action of the shared Ctrl/function key on Lenovo IdeaPad/Yoga laptops (`Ideapad extra buttons`, MSC scan `0x109`, reported by Linux as `KEY_UNKNOWN`).
+- Enable it in **Speech to Text → Laptop function key**. Pressing **Fn + the shared key** opens the chat and starts recording; pressing it again stops and sends the recording.
+- The key's normal Ctrl behavior and the FnLock state are unchanged. This option is off by default.
+
+### Translations and tests
+
+- Added Chinese and other locale translations for the new settings and messages.
+- Added DeepSeek adapter tests and updated the TTS preset tests. `make test` passes.
+
+## Original project links
+
+- **Original PlasmaLLM app (main repository)**: [joshuaeroman/plasmallm](https://github.com/joshuaeroman/plasmallm)
+- **Original KDE Store page**: [PlasmaLLM on the KDE Store](https://store.kde.org/p/2348409/)
+- **Original releases**: [joshuaeroman/plasmallm releases](https://github.com/joshuaeroman/plasmallm/releases)
+- **Original desktop driver**: [joshuaeroman/plasmallm-desktop-driver](https://github.com/joshuaeroman/plasmallm-desktop-driver)
+- **This fork**: [potatofamilyli1979/plasma-llm-deepseek](https://github.com/potatofamilyli1979/plasma-llm-deepseek)
+
+To sync this fork with the original project:
+
+```bash
+git fetch upstream
+git merge upstream/master
+```
+
 ## Features
 
 - **Multi-Provider Support**: Connects to Ollama, LM Studio, OpenAI, Anthropic Claude, Google Gemini, OpenCode Zen/Go, DeepSeek, and any OpenAI-compatible API. Choosing the built-in DeepSeek preset fills in the endpoint and default `deepseek-flash` model; only an API key is required.
@@ -126,27 +181,36 @@ In **Configure PlasmaLLM → Tools**, the Desktop Automation checkbox becomes se
 
 ## Installation
 
-### From the KDE Store
+> **This fork vs. the original app:** The KDE Store and upstream GitHub Releases below install the original PlasmaLLM and do **not** include this fork's changes. To use the changes in this fork, build from this repository's source (or use [this fork's releases](https://github.com/potatofamilyli1979/plasma-llm-deepseek/releases), if available).
+
+### From the KDE Store (original app)
 You can install PlasmaLLM directly from the Plasma widget explorer:
 **Add Widgets** → **Get New Widgets** → **Download New Plasma Widgets** → Search for "PlasmaLLM".
 
 Or from the web: [KDE Store](https://store.kde.org/p/2348409/)
 
-### From GitHub Releases
-Download the latest `.plasmoid` file from the [Releases](https://github.com/joshuaeroman/plasmallm/releases) page:
+This installs the upstream app, without the DeepSeek, bundled-driver or function-key changes in this fork.
+
+### From upstream GitHub Releases (original app)
+Download the latest upstream `.plasmoid` file from the [original Releases](https://github.com/joshuaeroman/plasmallm/releases) page:
 
 ```bash
 plasmapkg2 --install PlasmaLLM-*.plasmoid
 ```
 
-### From Source
-## Note: Building code directly from master branch may pull in unreleased features without translations from English. Translations are only done in release prep. Checkout a specific tag first if you'd prefer to build a particular release.
+These releases are the original app, not this fork. Build from source below to get the fork's changes.
+
+### From Source (this fork)
+> **Note:** Building code directly from master branch may pull in unreleased features without translations from English. Translations are only done in release prep. Checkout a specific tag first if you'd prefer to build a particular release.
+
 ```bash
-git clone https://github.com/joshuaeroman/plasmallm.git
-cd plasmallm
+git clone https://github.com/potatofamilyli1979/plasma-llm-deepseek.git
+cd plasma-llm-deepseek
 make install
 plasmashell --replace &
 ```
+
+The upstream source repository is still [joshuaeroman/plasmallm](https://github.com/joshuaeroman/plasmallm).
 
 For development (symlinks the package directory):
 ```bash
