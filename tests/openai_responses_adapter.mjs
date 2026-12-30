@@ -89,6 +89,42 @@ function send(extra) {
     return { handle, result };
 }
 
+// Temperature omission and numeric scaling (including 0).
+send();
+let tbody = JSON.parse(requests.shift().body);
+ok(!("temperature" in tbody), "openai_responses omits temperature when undefined");
+
+send({ temperature: 70 });
+tbody = JSON.parse(requests.shift().body);
+eq(tbody.temperature, 0.7, "openai_responses sends temperature / 100.0 when numeric");
+
+send({ temperature: 0 });
+tbody = JSON.parse(requests.shift().body);
+eq(tbody.temperature, 0, "openai_responses sends 0 when temperature is 0");
+
+send({ temperature: 30, reasoningEffort: "high" });
+tbody = JSON.parse(requests.shift().body);
+eq(tbody.temperature, 1, "openai_responses forces temperature 1 when explicit temperature + reasoning on");
+
+send({ reasoningEffort: "high" });
+tbody = JSON.parse(requests.shift().body);
+ok(!("temperature" in tbody), "openai_responses omits temperature when reasoning on and temperature undefined");
+eq(tbody.reasoning, { effort: "high", summary: "auto" }, "openai_responses active reasoning sends effort+summary");
+
+send({ reasoningEffort: "default", temperature: 30 });
+tbody = JSON.parse(requests.shift().body);
+ok(!("reasoning" in tbody), "openai_responses omits reasoning on default");
+eq(tbody.temperature, 0.3, "openai_responses keeps temperature on default");
+
+send({ reasoningEffort: "none", temperature: 30 });
+tbody = JSON.parse(requests.shift().body);
+eq(tbody.reasoning, { effort: "none" }, "openai_responses sends reasoning.effort=none without summary");
+eq(tbody.temperature, 0.3, "openai_responses preserves temperature when reasoning is explicitly none");
+
+send({ reasoningEffort: "xhigh" });
+tbody = JSON.parse(requests.shift().body);
+eq(tbody.reasoning, { effort: "xhigh", summary: "auto" }, "openai_responses forwards expanded xhigh effort");
+
 // The system prompt belongs in `instructions`; an input system item is
 // history to Responses gateways and shadows their own prompt on Anthropic.
 let { result } = send({
@@ -235,6 +271,20 @@ eq(req.headers["CommandCode-Session-Id"], "sess-resp-2", "responses: commandcode
 send({ endpoint: "https://api.openai.com/v1", sessionId: "sess-other" });
 req = requests.shift();
 ok(!("CommandCode-Session-Id" in req.headers), "responses: non-commandcode omits CommandCode-Session-Id");
+ok(!("x-session-id" in req.headers), "responses: non-routerplus omits x-session-id");
+
+// RouterPlus uses x-session-id for prompt-cache routing.
+send({ endpoint: "https://api.routerplus.com/v1", sessionId: "sess-rp-resp-1" });
+req = requests.shift();
+eq(req.headers["x-session-id"], "sess-rp-resp-1", "responses: routerplus endpoint sends x-session-id");
+
+send({ endpoint: "https://proxy.example/v1", providerName: "RouterPlus", sessionId: "sess-rp-resp-2" });
+req = requests.shift();
+eq(req.headers["x-session-id"], "sess-rp-resp-2", "responses: routerplus provider name sends x-session-id");
+
+send({ endpoint: "https://api.routerplus.com/v1" });
+req = requests.shift();
+ok(!("x-session-id" in req.headers), "responses: routerplus without sessionId omits x-session-id");
 
 if (failed) {
     console.error(failed + " failure(s)");

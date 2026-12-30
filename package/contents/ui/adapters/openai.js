@@ -30,7 +30,7 @@ var capabilities = {
     reasoningEffort: true,
     thinkingBudget: false,
     fetchModels: true,
-    reasoningHelp: "Reasoning effort (low / medium / high) gates extended thinking. To see thoughts on OpenAI / Poe / OpenRouter / Azure, enable Use Responses API; chat-completions providers (DeepSeek, Qwen) surface reasoning via reasoning_content. Gateways that decode model_options (Hermes Agent) need \"Send reasoning via model_options\"."
+    reasoningHelp: "Controls extended thinking when supported by the model. Enable Use Responses API for providers that expose reasoning through /v1/responses."
 };
 
 // Provider presets shown in the settings UI. usesResponsesAPI:true marks
@@ -69,6 +69,9 @@ var presets = [
     { name: "Novita AI",                     url: "https://api.novita.ai/v3/openai" },
     { name: "Exa",                           url: "https://api.exa.ai" },
     { name: "Hopscotch",                     url: "https://api.hopscotchlabs.ai/v1" },
+    { name: "TrustedRouter",                 url: "https://api.trustedrouter.com/v1" },
+    { name: "MartLLM",                       url: "https://api.martllm.com/v1" },
+    { name: "RouterPlus",                    url: "https://api.routerplus.com/v1" },
     // Russian providers
     { name: "RouterAI (RU)",                 url: "https://routerai.ru/api/v1" },
     { name: "AITunnel (RU)",                 url: "https://api.aitunnel.ru/v1" },

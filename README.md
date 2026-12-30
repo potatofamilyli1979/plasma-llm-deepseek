@@ -14,7 +14,7 @@ PlasmaLLM is designed for quick tasks and system-integrated workflows—not as a
 
 ## What this fork changes
 
-Based on upstream commit `bba3ac8` (PlasmaLLM 3.4.0 line).
+Based on upstream release 3.4.2 (commit `a01c28c`).
 
 ### DeepSeek chat, speech-to-text and text-to-speech
 
