@@ -1,6 +1,6 @@
 # Makefile for PlasmaLLM
 
-WIDGET_ID := com.joshuaroman.plasmallm
+WIDGET_ID := com.potatofamily.plasmallm
 PACKAGE_DIR := package
 LOCALE_DIR := $(PACKAGE_DIR)/contents/locale
 DOMAIN := plasma_applet_$(WIDGET_ID)

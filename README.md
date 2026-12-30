@@ -1,4 +1,4 @@
-# PlasmaLLM
+# PlasmaLLM DeepSeek
 
 <img width="913" height="770" alt="image" src="https://github.com/user-attachments/assets/acfcbfc2-64f7-40bf-95fd-6fcdbc22c324" />
 
@@ -10,7 +10,7 @@ PlasmaLLM is a system-aware AI assistant widget for the KDE Plasma 6 desktop. It
 
 PlasmaLLM is designed for quick tasks and system-integrated workflows—not as a replacement for full-featured chat applications. It excels at answering technical questions about your system, running terminal commands, and providing an agentic interface for desktop automation.
 
-> **This is a customized fork of the original [PlasmaLLM](https://github.com/joshuaeroman/plasmallm) by Joshua Roman.** The original app, KDE Store page, releases and desktop driver remain available at the links in [Original project links](#original-project-links). This fork adds the DeepSeek-focused features and local enhancements described below.
+> **This is a customized fork of the original [PlasmaLLM](https://github.com/joshuaeroman/plasmallm) by Joshua Roman.** The original app, KDE Store page, releases and desktop driver remain available at the links in [Original project links](#original-project-links). This fork adds the DeepSeek-focused features and local enhancements described below. It uses the plugin ID `com.potatofamily.plasmallm` and display name **PlasmaLLM DeepSeek**, so upstream/system package updates to the original widget cannot overwrite this fork.
 
 ## What this fork changes
 
@@ -49,6 +49,13 @@ The same API key is reused across these three settings when the provider/endpoin
 
 - Added Chinese and other locale translations for the new settings and messages.
 - Added DeepSeek adapter tests and updated the TTS preset tests. `make test` passes.
+
+### Fork identity
+
+- Plasma widget/plugin ID: `com.potatofamily.plasmallm`
+- Display name: **PlasmaLLM DeepSeek**
+- Standalone/Flatpak app ID: `com.potatofamily.plasmallm`
+- The original desktop driver keeps its original D-Bus service (`com.joshuaroman.plasmallm.DesktopDriver`) so existing packaged/bundled driver installs continue to work.
 
 ## Original project links
 
@@ -248,7 +255,7 @@ make flatpak               # creates PlasmaLLM-<version>.flatpak
 make install-flatpak       # or: flatpak install --user PlasmaLLM-<version>.flatpak
 ```
 
-To uninstall: `flatpak uninstall --user com.joshuaroman.plasmallm`.
+To uninstall: `flatpak uninstall --user com.potatofamily.plasmallm`.
 
 The Flatpak is not meaningfully sandboxed. PlasmaLLM's commands (the run-command tool, system info, TTS/STT tools, saving chats) run on the host through `flatpak-spawn --host`. The app can access your home directory and `/tmp`, so it shares files with those commands and with the widget. It uses your normal `~/.config` and `~/.local/share`, not `~/.var/app`.
 

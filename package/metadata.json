@@ -9,9 +9,9 @@
         "Category": "Utilities",
         "Description": "Chat interface to LLM endpoints",
         "Icon": "dialog-messages",
-        "Id": "com.joshuaroman.plasmallm",
+        "Id": "com.potatofamily.plasmallm",
         "License": "GPL-2.0-or-later",
-        "Name": "PlasmaLLM",
+        "Name": "PlasmaLLM DeepSeek",
         "Version": "3.4.2"
     },
     "X-Plasma-API-Minimum-Version": "6.0"

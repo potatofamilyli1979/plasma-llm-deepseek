@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-FileCopyrightText: 2026 Joshua Roman -->
 <component type="desktop-application">
-  <id>com.joshuaroman.plasmallm</id>
+  <id>com.potatofamily.plasmallm</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-2.0-or-later</project_license>
-  <name>PlasmaLLM</name>
+  <name>PlasmaLLM DeepSeek</name>
   <summary>System-aware AI assistant for KDE Plasma</summary>
   <description>
     <p>
@@ -16,11 +16,11 @@
       This is the standalone window version of the PlasmaLLM Plasma widget.
     </p>
   </description>
-  <launchable type="desktop-id">com.joshuaroman.plasmallm.desktop</launchable>
-  <developer id="com.joshuaroman">
-    <name>Joshua Roman</name>
+  <launchable type="desktop-id">com.potatofamily.plasmallm.desktop</launchable>
+  <developer id="com.potatofamily">
+    <name>David Li</name>
   </developer>
-  <url type="homepage">https://github.com/joshuaeroman/plasmallm</url>
-  <url type="bugtracker">https://github.com/joshuaeroman/plasmallm/issues</url>
+  <url type="homepage">https://github.com/potatofamilyli1979/plasma-llm-deepseek</url>
+  <url type="bugtracker">https://github.com/potatofamilyli1979/plasma-llm-deepseek/issues</url>
   <content_rating type="oars-1.1"/>
 </component>

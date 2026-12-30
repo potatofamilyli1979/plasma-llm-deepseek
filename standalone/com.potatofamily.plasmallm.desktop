@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=PlasmaLLM
+Name=PlasmaLLM DeepSeek
 GenericName=AI Assistant
 Comment=Chat interface to LLM endpoints
 Exec=plasmallm

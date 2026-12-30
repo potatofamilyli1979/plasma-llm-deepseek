@@ -103,9 +103,9 @@ Kirigami.AbstractCard {
         var reqId = ++activeRenderRequestId;
         
         var reply = DBus.SessionBus.asyncCall({
-            service: "com.joshuaroman.plasmallm.latex",
+            service: "com.potatofamily.plasmallm.latex",
             path: "/Renderer",
-            iface: "com.joshuaroman.plasmallm.latex",
+            iface: "com.potatofamily.plasmallm.latex",
             member: "Render",
             arguments: [messageItem.strippedContent, colorHex, fontPt]
         });

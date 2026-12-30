@@ -318,7 +318,7 @@ def main():
                 def __init__(self, bus_name):
                     super().__init__(bus_name, '/Renderer')
 
-                @dbus.service.method('com.joshuaroman.plasmallm.latex', in_signature='ssi', out_signature='s')
+                @dbus.service.method('com.potatofamily.plasmallm.latex', in_signature='ssi', out_signature='s')
                 def Render(self, text, color_hex, font_size):
                     try:
                         return process_text(str(text), str(color_hex), cache_dir, int(font_size))
@@ -326,7 +326,7 @@ def main():
                         sys.stderr.write(f"DBus Render Error: {e}\n")
                         return text
 
-                @dbus.service.method('com.joshuaroman.plasmallm.latex', in_signature='ssi', out_signature='s')
+                @dbus.service.method('com.potatofamily.plasmallm.latex', in_signature='ssi', out_signature='s')
                 def RenderBase64(self, b64_text, color_hex, font_size):
                     try:
                         text = base64.b64decode(b64_text).decode('utf-8')
@@ -338,7 +338,7 @@ def main():
 
             DBusGMainLoop(set_as_default=True)
             try:
-                bus_name = dbus.service.BusName('com.joshuaroman.plasmallm.latex', bus=dbus.SessionBus(), do_not_queue=True)
+                bus_name = dbus.service.BusName('com.potatofamily.plasmallm.latex', bus=dbus.SessionBus(), do_not_queue=True)
             except dbus.exceptions.NameExistsException:
                 sys.exit(0)
             service = LatexRendererService(bus_name)

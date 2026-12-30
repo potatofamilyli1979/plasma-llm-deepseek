@@ -38,7 +38,7 @@ from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent, QQmlEngine, QQml
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtWidgets import QApplication
 
-APP_ID = "com.joshuaroman.plasmallm"
+APP_ID = "com.potatofamily.plasmallm"
 I18N_DOMAIN = "plasma_applet_" + APP_ID
 CONFIG_GROUP = "General"
 PLASMA_APPLETSRC = "plasma-org.kde.plasma.desktop-appletsrc"

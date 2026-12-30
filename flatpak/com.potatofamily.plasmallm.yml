@@ -1,6 +1,6 @@
 # Flatpak build of the standalone PlasmaLLM app (see standalone/).
 # Build with `make flatpak`.
-app-id: com.joshuaroman.plasmallm
+app-id: com.potatofamily.plasmallm
 runtime: org.kde.Platform
 runtime-version: '6.11'
 sdk: org.kde.Sdk
@@ -26,7 +26,8 @@ finish-args:
   - --filesystem=/tmp
   # API keys in KDE Wallet; LaTeX renderer and Desktop Driver services.
   - --talk-name=org.kde.kwalletd6
-  - --talk-name=com.joshuaroman.plasmallm.*
+  - --talk-name=com.potatofamily.plasmallm.*
+  - --talk-name=com.joshuaroman.plasmallm.DesktopDriver
 
 build-options:
   env:

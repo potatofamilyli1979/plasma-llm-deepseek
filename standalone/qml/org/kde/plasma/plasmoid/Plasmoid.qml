@@ -24,7 +24,7 @@ QtObject {
 
     readonly property string title: "PlasmaLLM"
     readonly property string icon: "dialog-messages"
-    readonly property string pluginName: "com.joshuaroman.plasmallm"
+    readonly property string pluginName: "com.potatofamily.plasmallm"
     readonly property bool userConfiguring: false
     property list<QtObject> contextualActions
 
